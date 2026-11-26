@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{{ user.username }} · Admin · PulmoScan{% endblock %}
+{% block body %}
+<div class="shell">
+  <aside class="sidebar">
+    <p class="brand">PulmoScan</p>
+    <p class="role-tag">Quản trị viên</p>
+    <a class="nav-item" href="{{ url_for('admin_panel') }}">Tổng quan</a>
+    <div class="spacer"></div>
+    <a class="nav-item" href="{{ url_for('logout') }}">Đăng xuất</a>
+  </aside>
+
+  <main class="main">
+    <div class="page-head">
+      <a class="btn btn-ghost" style="width:auto; display:inline-block; padding:6px 14px; font-size:13px; margin-bottom:12px;" href="{{ url_for('admin_panel') }}">← Xem tất cả người dùng</a>
+      <h1>Ảnh chẩn đoán của {{ user.username }}</h1>
+      <p>
+        Vai trò: <span class="role-pill {{ user.role }}">{{ user.role }}</span>
+        &nbsp;·&nbsp; Tham gia: {{ user.created_at | vntime('%d/%m/%Y') }}
+        &nbsp;·&nbsp; Tổng số lần scan: {{ scans|length }}
+      </p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, msg in messages %}
+        <div class="flash flash-{{ 'error' if category == 'error' else 'success' }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <div class="filter-tabs">
+      <a class="{{ 'active' if not show_duplicates_only }}" href="{{ url_for('user_detail', user_id=user.id) }}">Tất cả</a>
+      <a class="{{ 'active' if show_duplicates_only }}" href="{{ url_for('user_detail', user_id=user.id, filter='duplicates') }}">Chỉ ảnh trùng lặp</a>
+    </div>
+
+    <div class="search-box">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" class="search-input" placeholder="Tìm theo kết quả hoặc ngày..." data-live-search=".scan-grid .scan-card" data-empty-target=".no-result-scans">
+    </div>
+
+    {% if scans %}
+    <div class="scan-grid">
+      {% for scan in scans %}
+      <div class="scan-card">
+        <img src="{{ url_for('uploaded_file', filename=scan.filename) }}" alt="X-quang">
+        <div class="scan-body">
+          {% if scan.prediction == 'PNEUMONIA' %}
+            <span class="badge badge-danger">⚠ Nghi viêm phổi</span>
+          {% else %}
+            <span class="badge badge-safe">✓ Bình thường</span>
+          {% endif %}
+          {% if scan.is_duplicate %}
+            <span class="badge badge-dup">🔁 Trùng lặp</span>
+          {% endif %}
+          <div class="scan-meta mono">Độ tin cậy: {{ "%.1f"|format(scan.confidence * 100) }}%</div>
+          <div class="scan-meta">{{ scan.created_at | vntime }}</div>
+          {% if scan.is_duplicate and scan.duplicate_of %}
+          <a class="dup-link" href="{{ url_for('uploaded_file', filename=scan.duplicate_of.filename) }}" target="_blank">Xem ảnh gốc để so sánh →</a>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="empty-state no-result-scans" style="display:none;">Không tìm thấy kết quả nào khớp.</div>
+    {% else %}
+    <div class="empty-state">Người dùng này chưa tải ảnh nào.</div>
+    {% endif %}
+  </main>
+</div>
+{% endblock %}

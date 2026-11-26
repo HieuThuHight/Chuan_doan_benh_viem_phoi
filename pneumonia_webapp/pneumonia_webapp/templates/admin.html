@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Admin · PulmoScan{% endblock %}
+{% block body %}
+<div class="shell">
+  <aside class="sidebar">
+    <p class="brand">PulmoScan</p>
+    <p class="role-tag">Quản trị viên</p>
+    <a class="nav-item active" href="{{ url_for('admin_panel') }}">Tổng quan</a>
+    <div class="spacer"></div>
+    <a class="nav-item" href="{{ url_for('logout') }}">Đăng xuất</a>
+  </aside>
+
+  <main class="main">
+    <div class="page-head">
+      <h1>Bảng điều khiển quản trị</h1>
+      <p>Theo dõi toàn bộ người dùng và kết quả chẩn đoán trên hệ thống.</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, msg in messages %}
+        <div class="flash flash-{{ 'error' if category == 'error' else 'success' }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <div class="stats-grid">
+      <div class="stat-box"><div class="num">{{ stats.total_users }}</div><div class="label">Người dùng</div></div>
+      <div class="stat-box"><div class="num">{{ stats.total_scans }}</div><div class="label">Lượt chẩn đoán</div></div>
+      <div class="stat-box"><div class="num">{{ stats.total_pneumonia }}</div><div class="label">Nghi viêm phổi</div></div>
+      <div class="stat-box"><div class="num">{{ stats.total_normal }}</div><div class="label">Bình thường</div></div>
+      <div class="stat-box"><div class="num">{{ stats.total_duplicates }}</div><div class="label">Ảnh trùng lặp</div></div>
+    </div>
+
+    <p class="section-title">Người dùng</p>
+    <div class="search-box">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" class="search-input" placeholder="Tìm theo tên đăng nhập..." data-live-search="table.admin-table tbody tr" data-empty-target=".no-result-users">
+    </div>
+    <div class="card" style="overflow-x:auto;">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Tên đăng nhập</th><th>Vai trò</th><th>Ngày tạo</th><th>Số lần scan</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td><a href="{{ url_for('user_detail', user_id=u.id) }}" class="user-link">{{ u.username }}</a></td>
+            <td><span class="role-pill {{ u.role }}">{{ u.role }}</span></td>
+            <td class="mono">{{ u.created_at | vntime('%d/%m/%Y') }}</td>
+            <td>{{ u.scans|length }}</td>
+            <td>
+              {% if u.id != current_user.id %}
+              <form method="post" action="{{ url_for('delete_user', user_id=u.id) }}" onsubmit="return confirm('Xoá tài khoản {{ u.username }}?');">
+                <button class="btn btn-ghost" style="width:auto; padding:5px 12px; font-size:12px;" type="submit">Xoá</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="empty-state no-result-users" style="display:none;">Không tìm thấy người dùng nào khớp.</div>
+    </div>
+
+    <p class="section-title">Lượt chẩn đoán gần đây</p>
+    <div class="search-box">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" class="search-input" placeholder="Tìm theo tên người dùng hoặc kết quả..." data-live-search=".scan-grid .scan-card" data-empty-target=".no-result-scans">
+    </div>
+    {% if scans %}
+    <div class="scan-grid">
+      {% for scan in scans %}
+      <div class="scan-card">
+        <img src="{{ url_for('uploaded_file', filename=scan.filename) }}" alt="X-quang">
+        <div class="scan-body">
+          <div class="owner"><a href="{{ url_for('user_detail', user_id=scan.owner.id) }}" class="user-link">{{ scan.owner.username }}</a></div>
+          {% if scan.prediction == 'PNEUMONIA' %}
+            <span class="badge badge-danger">⚠ Nghi viêm phổi</span>
+          {% else %}
+            <span class="badge badge-safe">✓ Bình thường</span>
+          {% endif %}
+          {% if scan.is_duplicate %}
+            <span class="badge badge-dup">🔁 Trùng lặp</span>
+          {% endif %}
+          <div class="scan-meta mono">Độ tin cậy: {{ "%.1f"|format(scan.confidence * 100) }}%</div>
+          <div class="scan-meta">{{ scan.created_at | vntime }}</div>
+          {% if scan.is_duplicate and scan.duplicate_of %}
+          <a class="dup-link" href="{{ url_for('uploaded_file', filename=scan.duplicate_of.filename) }}" target="_blank">Xem ảnh gốc để so sánh →</a>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="empty-state no-result-scans" style="display:none;">Không tìm thấy lượt chẩn đoán nào khớp.</div>
+    {% else %}
+    <div class="empty-state">Chưa có lượt chẩn đoán nào trên hệ thống.</div>
+    {% endif %}
+  </main>
+</div>
+{% endblock %}

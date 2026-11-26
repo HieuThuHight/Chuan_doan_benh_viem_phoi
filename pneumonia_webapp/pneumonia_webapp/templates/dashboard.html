@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · PulmoScan{% endblock %}
+{% block body %}
+<div class="shell">
+  <aside class="sidebar">
+    <p class="brand">PulmoScan</p>
+    <p class="role-tag">Người dùng</p>
+    <a class="nav-item active" href="{{ url_for('dashboard') }}">Chẩn đoán của tôi</a>
+    <div class="spacer"></div>
+    <a class="nav-item" href="{{ url_for('logout') }}">Đăng xuất</a>
+  </aside>
+
+  <main class="main">
+    <div class="page-head">
+      <h1>Xin chào, {{ current_user.username }}</h1>
+      <p>Tải ảnh X-quang phổi lên để nhận kết quả phân tích tức thì.</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, msg in messages %}
+        <div class="flash flash-{{ 'error' if category == 'error' else 'success' }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <div class="card upload-card">
+      <form method="post" enctype="multipart/form-data">
+        <div class="upload-row">
+          <input type="file" name="xray" accept=".png,.jpg,.jpeg" multiple required>
+          <button class="btn btn-primary" type="submit">Phân tích ảnh</button>
+        </div>
+        <p class="hint">Có thể chọn nhiều ảnh cùng lúc (giữ Ctrl/Cmd khi chọn file).</p>
+      </form>
+    </div>
+
+    <div class="filter-tabs">
+      <a class="{{ 'active' if not show_duplicates_only }}" href="{{ url_for('dashboard') }}">Tất cả</a>
+      <a class="{{ 'active' if show_duplicates_only }}" href="{{ url_for('dashboard', filter='duplicates') }}">Chỉ ảnh trùng lặp</a>
+    </div>
+
+    <p class="section-title">Lịch sử của bạn ({{ scans|length }})</p>
+    <div class="search-box">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" class="search-input" placeholder="Tìm theo kết quả hoặc ngày (vd: viêm phổi, 13/07)..." data-live-search=".scan-grid .scan-card" data-empty-target=".no-result-scans">
+    </div>
+
+    {% if scans %}
+    <div class="scan-grid">
+      {% for scan in scans %}
+      <div class="scan-card">
+        <img src="{{ url_for('uploaded_file', filename=scan.filename) }}" alt="X-quang">
+        <div class="scan-body">
+          {% if scan.prediction == 'PNEUMONIA' %}
+            <span class="badge badge-danger">⚠ Nghi viêm phổi</span>
+          {% else %}
+            <span class="badge badge-safe">✓ Bình thường</span>
+          {% endif %}
+          {% if scan.is_duplicate %}
+            <span class="badge badge-dup">🔁 Trùng lặp</span>
+          {% endif %}
+          <div class="scan-meta mono">Độ tin cậy: {{ "%.1f"|format(scan.confidence * 100) }}%</div>
+          <div class="scan-meta">{{ scan.created_at | vntime }}</div>
+          {% if scan.is_duplicate and scan.duplicate_of %}
+          <a class="dup-link" href="{{ url_for('uploaded_file', filename=scan.duplicate_of.filename) }}" target="_blank">Xem ảnh gốc để so sánh →</a>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="empty-state no-result-scans" style="display:none;">Không tìm thấy kết quả nào khớp.</div>
+    {% else %}
+    <div class="empty-state">Bạn chưa tải ảnh nào. Hãy tải ảnh X-quang đầu tiên ở trên.</div>
+    {% endif %}
+  </main>
+</div>
+{% endblock %}
